@@ -7,47 +7,74 @@
 
 // Create an open intent to land users on the right screen
 import AppIntents
-import OSLog
 import SwiftUI
 import Vision
 
+// MARK: - View
 struct ContentView: View {
     @Environment(FoodsManager.self) private var manager
-    
-    private var filteredFood : [FoodEntity] {
-        let query = manager.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+
+    private var filteredFood: [FoodEntity] {
+        let query = manager.searchQuery.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
         if query.isEmpty {
             return self.manager.foods
         }
-        return self.manager.foods.filter({$0.name.localizedCaseInsensitiveContains(query) || $0.type.rawValue.localizedCaseInsensitiveContains(query)})
+        return self.manager.foods.filter({
+            $0.name.localizedCaseInsensitiveContains(query)
+                || $0.type.rawValue.localizedCaseInsensitiveContains(query)
+        })
     }
 
     var body: some View {
         @Bindable var manager = manager
-        LazyVGrid(
-            columns: [.init(.adaptive(minimum: 80, maximum: 80), spacing: 32)],
-            spacing: 32
-        ) {
-            ForEach(filteredFood) { food in
-                VStack {
-                    Image(food.name)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 80, height: 80)
-                        .background(.gray.opacity(0.2))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+        ScrollView {
+            LazyVGrid(
+                columns: [
+                    .init(.adaptive(minimum: 80, maximum: 80), spacing: 32)
+                ],
+                spacing: 32
+            ) {
+                ForEach(filteredFood) { food in
+                    let selected = food.id == manager.selectedFood?.id
+                    VStack {
+                        Image(food.name)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 80, height: 80)
+                            .background(.gray.opacity(0.2))
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                            .overlay {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 16).fill(
+                                        .clear
+                                    ).stroke(.red, style: .init(lineWidth: 4))
+                                }
+                            }
+                            .onTapGesture {
+                                manager.openFood(food)
+                            }
 
-                    Text(food.name)
-                    Text(food.type.rawValue.capitalized)
-                        .font(.caption)
+                        Text(food.name)
+                        Text(food.type.rawValue.capitalized)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                    }
+                    .scaleEffect(selected ? 1.2 : 1.0)
+
                 }
             }
+            .searchable(text: $manager.searchQuery)
+            .animation(.linear, value: manager.selectedFood?.id)
+            .padding()
+            .scrollTargetLayout()
         }
-        .searchable(text: $manager.searchQuery)
-        .padding()
     }
 }
 
+// MARK: - App Entity
 struct FoodEntity: IndexedEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Note"
     static let defaultQuery = FoodEntityQuery()
@@ -122,6 +149,7 @@ extension FoodEntity {
         return foods.filter({ $0.imageData.count > 0 })
     }
 }
+
 #if os(macOS)
     extension NSImage {
         var data: Data? {
@@ -151,10 +179,11 @@ enum FoodType: String, AppEnum {
 
 }
 
+// MARK: - Manager
 @Observable
 class FoodsManager {
     private(set) var selectedFood: FoodEntity?
-    
+
     var searchQuery: String = ""
 
     private(set) var foods: [FoodEntity] = FoodEntity.all
@@ -183,7 +212,7 @@ class FoodsManager {
     func openFood(_ food: FoodEntity) {
         self.selectedFood = food
     }
-    
+
     func setSearch(_ query: String) {
         self.searchQuery = query
     }
@@ -191,8 +220,6 @@ class FoodsManager {
     private func generateFeaturePrints() async throws -> [FoodEntity.ID:
         FeaturePrintObservation]
     {
-        print(#function)
-
         return try await withThrowingTaskGroup(
             of: [FoodEntity.ID: FeaturePrintObservation].self
         ) { group in
@@ -213,6 +240,7 @@ class FoodsManager {
         }
     }
 
+    // save in user defaults to avoid computing every time.
     private func saveFeaturePrints(
         _ featurePrints: [FoodEntity.ID: FeaturePrintObservation]
     ) {
@@ -244,15 +272,7 @@ class FoodsManager {
     private func generateFeaturePrint(
         for imageData: Data
     ) async throws -> FeaturePrintObservation {
-        // using data directly here won't work
-
-        //        guard let uiImage = UIImage(data: imageData) else {
-        //            print("failed to create uiimage")
-        //            throw NSError(domain: "123", code: 123)
-        //        }
-
         let request = GenerateImageFeaturePrintRequest()
-        //        let result = try await request.perform(on:  CIImage(data: imageData)!)
         let result = try await request.perform(on: imageData)
         return result
     }
@@ -287,7 +307,6 @@ class FoodsManager {
         let ids = try self.featurePrints.map({ key, value in
             // distance: similarity between two images
             let distance = try queryPrint.distance(to: value)
-            print("distance for \(key): \(distance)")
             return (key, distance)
         })
         .sorted { $0.1 < $1.1 }
@@ -300,6 +319,8 @@ class FoodsManager {
     }
 }
 
+// MARK: - App Intents
+// open up whatever user select within the Siri UI.
 struct OpenFoodIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Food"
 
@@ -314,12 +335,12 @@ struct OpenFoodIntent: OpenIntent {
     }
 }
 
-// Adopt IntentValueQuery to return visual search results
-// VisualIntelligence only available on real device
-// iPhone models with Camera Control: https://support.apple.com/guide/iphone/aside/iph345af6a5d/26/ios/26
 #if canImport(VisualIntelligence)
     import VisualIntelligence
 
+    // Adopt IntentValueQuery to return visual search results
+    // VisualIntelligence only available on real device
+    // iPhone models with Camera Control: https://support.apple.com/guide/iphone/aside/iph345af6a5d/26/ios/26
     struct SearchHandler: IntentValueQuery {
         @Dependency
         var manager: FoodsManager
@@ -345,7 +366,9 @@ struct OpenFoodIntent: OpenIntent {
         @Dependency var manager: FoodsManager
 
         func perform() async throws -> some IntentResult {
-            guard let pixelBuffer = semanticContent.pixelBuffer else { return .result() }
+            guard let pixelBuffer = semanticContent.pixelBuffer else {
+                return .result()
+            }
             let matches = try await manager.search(matching: pixelBuffer)
             guard let first = matches.first else { return .result() }
             await manager.setSearch(first.type.rawValue)

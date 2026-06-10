@@ -8,10 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		982F93562FD8E68100B85D19 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 982F93552FD8E68100B85D19 /* README.md */; };
+		982F94D02FD900F600B85D19 /* demo.gif in Resources */ = {isa = PBXBuildFile; fileRef = 982F94CF2FD900F600B85D19 /* demo.gif */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		982F93552FD8E68100B85D19 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		982F94CF2FD900F600B85D19 /* demo.gif */ = {isa = PBXFileReference; lastKnownFileType = image.gif; path = demo.gif; sourceTree = "<group>"; };
 		98C868152FD7D72B000D8EB8 /* VisualIntelligenceDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VisualIntelligenceDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -36,6 +38,7 @@
 			isa = PBXGroup;
 			children = (
 				982F93552FD8E68100B85D19 /* README.md */,
+				982F94CF2FD900F600B85D19 /* demo.gif */,
 				98C868172FD7D72B000D8EB8 /* VisualIntelligenceDemo */,
 				98C868162FD7D72B000D8EB8 /* Products */,
 			);
@@ -109,6 +112,7 @@
 			isa = PBXResourcesBuildPhase;
 			files = (
 				982F93562FD8E68100B85D19 /* README.md in Resources */,
+				982F94D02FD900F600B85D19 /* demo.gif in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
